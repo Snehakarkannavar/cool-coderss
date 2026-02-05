@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { registerChatRoutes } from "./datasights_integrations/chat";
+import { registerSQLRoutes } from "./routes/sql";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
@@ -17,6 +18,9 @@ export async function registerRoutes(
 ): Promise<Server> {
   // Register chat routes from integration
   registerChatRoutes(app);
+  
+  // Register SQL routes
+  registerSQLRoutes(app);
 
   app.post(api.analyze.path, async (req, res) => {
     try {

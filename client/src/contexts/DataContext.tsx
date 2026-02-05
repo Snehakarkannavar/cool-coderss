@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
+import { DataConnectorFactory, type NormalizedData } from '@/lib/connectors';
 
 interface Column {
   id: string;
@@ -10,9 +11,12 @@ interface DataContextType {
   data: any[];
   columns: Column[];
   fileName: string | null;
+  sourceType: 'excel' | 'csv' | 'sql' | 'word' | 'mongodb' | null;
   setData: (data: any[]) => void;
   setColumns: (columns: Column[]) => void;
   setFileName: (name: string | null) => void;
+  loadFromFile: (file: File) => Promise<void>;
+  loadFromNormalizedData: (normalizedData: NormalizedData) => void;
   detectAndSetColumns: (data: any[]) => void;
 }
 
@@ -40,6 +44,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<any[]>([]);
   const [columns, setColumns] = useState<Column[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [sourceType, setSourceType] = useState<'excel' | 'csv' | 'sql' | 'word' | 'mongodb' | null>(null);
 
   const detectAndSetColumns = (loadedData: any[]) => {
     if (!loadedData || loadedData.length === 0) {
@@ -57,14 +62,46 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setColumns(detectedColumns);
   };
 
+  const loadFromFile = async (file: File) => {
+    try {
+      const normalizedData = await DataConnectorFactory.loadFromFile(file);
+      loadFromNormalizedData(normalizedData);
+      setFileName(file.name);
+    } catch (error) {
+      console.error('Error loading file:', error);
+      throw error;
+    }
+  };
+
+  const loadFromNormalizedData = (normalizedData: NormalizedData) => {
+    setData(normalizedData.rows);
+    setSourceType(normalizedData.metadata?.sourceType || null);
+    
+    // Convert connector columns to our Column format
+    const convertedColumns: Column[] = normalizedData.columns.map(col => ({
+      id: col.name,
+      name: col.name,
+      type: col.type === 'boolean' ? 'string' : col.type
+    }));
+    
+    setColumns(convertedColumns);
+    
+    if (normalizedData.metadata?.source) {
+      setFileName(normalizedData.metadata.source);
+    }
+  };
+
   return (
     <DataContext.Provider value={{
       data,
       columns,
       fileName,
+      sourceType,
       setData,
       setColumns,
       setFileName,
+      loadFromFile,
+      loadFromNormalizedData,
       detectAndSetColumns
     }}>
       {children}
